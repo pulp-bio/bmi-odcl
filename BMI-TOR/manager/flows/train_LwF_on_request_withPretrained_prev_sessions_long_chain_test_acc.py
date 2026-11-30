@@ -217,10 +217,6 @@ def train_LwF_on_request_withPretrained_prev_sessions_long_chain_test_acc(args: 
                 train_loader_real = loader_list[TL_id+1]
 
             net = networkassistant.prepare(platform, fold_id)
-            # Note: for this step we should have a pretrained model! This pretrained model "net_old" remains unchanged during the training of the full sess.
-            net_old = copy.deepcopy(net)
-            for param in net_old.parameters():
-                param.requires_grad = False
 
             # training
             loss_fn      = trainingassistant.prepare_loss(net)
@@ -251,6 +247,10 @@ def train_LwF_on_request_withPretrained_prev_sessions_long_chain_test_acc(args: 
                         c.load_state_dict(sd_c)
                 train_meter.best_loss = platform.hvd.broadcast_object(train_meter.best_loss, root_rank=platform.master_rank, name='train_meter_best_loss')
                 valid_meter.best_loss = platform.hvd.broadcast_object(valid_meter.best_loss, root_rank=platform.master_rank, name='valid_meter_best_loss')
+
+            # Snapshot the restored, synchronized model before adapting the student.
+            net_old = copy.deepcopy(net).eval()
+            net_old.requires_grad_(False)
 
             # if no checkpoint has been found, the epoch ID is set to -1
             # [recovery] if a checkpoint has been found, its epoch ID marks a completed epoch; the training should resume from the following epoch
@@ -537,3 +537,6 @@ def train_LwF_on_request_withPretrained_prev_sessions_long_chain_test_acc(args: 
     # === LOOP ON FOLDS: END ===
 
     # === FLOW: END ===
+
+
+
